@@ -1,0 +1,9 @@
+# 运行时产物（首次跑 demo/真实出片都会生成，不进库）
+engine/ffmpeg/
+engine/output/
+engine/cache/
+engine/materials/
+engine/data/
+demo_smoke_assets/
+__pycache__/
+*.pyc

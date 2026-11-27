@@ -1,0 +1,20 @@
+name: demo-e2e
+on:
+  push:
+  pull_request:
+
+jobs:
+  ubuntu-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: 装 ffmpeg（系统级）
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: 装依赖（卡点链路所需子集）
+        run: pip install numpy soundfile librosa moviepy pillow pyyaml ruamel.yaml imageio-ffmpeg
+      - name: 一键自演示（造素材→入库→踩点出片→自校验）
+        run: python scripts/demo_smoke.py
