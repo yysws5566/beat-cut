@@ -5,6 +5,16 @@
 [![ai](https://img.shields.io/badge/LLM%20API-%E4%B8%8D%E9%9C%80%E8%A6%81-success.svg)](#三大特点)
 [![tests](https://github.com/yysws5566/beat-cut/actions/workflows/ci.yml/badge.svg)](https://github.com/yysws5566/beat-cut/actions/workflows/ci.yml)
 
+<p align="center">
+  <img src="docs/banner.png" alt="beat-cut · 丢一首歌，自动剪卡点视频" width="100%">
+</p>
+
+<p align="center">
+  <video src="https://github.com/yysws5566/beat-cut/raw/main/docs/demo.mp4" controls muted playsinline width="100%"></video>
+  <br>
+  <sub>画面来自仓库自带的一键自演示，20 秒 · <a href="https://github.com/yysws5566/beat-cut/blob/main/docs/demo.mp4">视频打不开就点这里</a></sub>
+</p>
+
 > 丢一首歌和素材，自动踩着**真实鼓点**剪卡点视频：重音配最炸画面、快闪大字、倒放混切全自动，几分钟出片。
 > Auto-cut beat-synced flash videos from your music and clips — cuts land on real drum hits, not guesswork.
 
