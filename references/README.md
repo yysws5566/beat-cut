@@ -21,7 +21,7 @@
 
 - Windows 10/11 64 位（Mac/Linux 理论可跑但未适配）
 - Python 3.10 ~ 3.12（没有也没关系，引导文档从零教起）
-- 磁盘 2GB、首次配置需联网（装依赖 + 下载 ffmpeg 约 80MB）
+- 磁盘 2GB、首次配置需联网（装依赖 + 下载 ffmpeg 约 60MB）
 
 ## 快速开始
 
@@ -38,6 +38,6 @@ Claude：检查环境 → 版权问话 → 导素材打标签 → 建议 flash �
 
 ## 致谢
 
-剪辑引擎基于 AdFlow v0.2（信息流广告 AI Agent 自动剪辑系统，分享版）本地化改造，本 skill 在其上新增了 BGM 主时钟的卡点管线（`engine/adflow/engine/beat_cutter.py` / `beat_effects.py` / `scripts/make_beat_video.py`）。引擎源码完整包含在 `engine/` 目录，遵循原作者分发意愿以分享形式提供；如有侵权请联系下架。
+剪辑引擎 `engine/` 是本项目作者自己写的 AdFlow 引擎（本地剪辑引擎，MIT 许可，全文见根目录的 免责声明.md）。本 skill 在它上面加了以 BGM 为主时钟的卡点管线（`engine/adflow/engine/beat_cutter.py` / `beat_effects.py` / `scripts/make_beat_video.py`）。
 
 镜头优选、倒放混切、切点帧锁定的思路借鉴了开源项目 BeatSync Engine 与 MusicVideoCutter，特此致谢。

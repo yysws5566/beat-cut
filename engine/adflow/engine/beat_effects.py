@@ -9,8 +9,10 @@
 import math
 
 import numpy as np
-from moviepy import ColorClip, CompositeVideoClip, TextClip, VideoClip
+from moviepy import ColorClip, CompositeVideoClip, VideoClip
 from moviepy.video.fx import MirrorX, MultiplySpeed, TimeMirror
+
+from adflow.engine.subtitle_renderer import render_text
 
 # 白闪衰减时长（秒）：3 帧内暗下去，长了就成"糊"不成"闪"
 _FLASH_DECAY = 0.09
@@ -78,7 +80,7 @@ def word_pop(word: str, duration: float, font_path: str,
     """大字快闪：整词踩点弹出，0.1s 从 1.3 倍缩稳，之后轻微呼吸"""
     if not word:
         return None
-    txt = TextClip(
+    txt = render_text(
         font=font_path, text=word, font_size=font_size, color=color,
         stroke_color=stroke_color, stroke_width=stroke_width, method="label",
     )

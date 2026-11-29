@@ -15,7 +15,7 @@ examples_en:
 - "Cut a flash video to this song"
 - "Make a 15s product flash"
 - "Beat-sync my travel clips"
-version: 1.3.5
+version: 1.3.6
 author: "ayan"
 ---
 
@@ -35,6 +35,8 @@ author: "ayan"
 
 按顺序走，每一步做完确认没问题再进下一步。用户是纯小白时，把你要做的事用一句话说清楚再动手。
 
+下面写的 `scripts/…`、`references/…` 都在本 skill 的安装目录里（SKILL.md 所在的那一层）。跑命令前先 `cd` 到这个目录；不知道装在哪，就先找到这份 SKILL.md。
+
 ### 第 0 步：环境体检（首次必做）
 
 体检：
@@ -44,8 +46,10 @@ python scripts/check_env.py
 ```
 
 - 全 [OK] → 跳到第 1 步
-- 有 [X] → 按输出里的「怎么修」处理：缺依赖/缺 ffmpeg 跑 `python scripts/setup_env.py --all`（装依赖走清华镜像，ffmpeg 约 80MB）
-- 用户电脑连 Python 都没有 → 打开 [references/beginner-guide.md](references/beginner-guide.md)，照「装 Python」一节带用户装
+- 有 [X] → 按输出里的「怎么修」处理：
+  - 缺依赖 / 缺 ffmpeg → `python scripts/setup_env.py --all`（装依赖走清华镜像；ffmpeg 约 60MB，走国内镜像一般十几秒。中途断了、窗口关了都不怕，重跑同一条命令会接着下）
+  - 苹果 / Linux 电脑：自动装 ffmpeg 只支持 Windows，按脚本给的命令用系统自带的包管理器装；这两个系统没做过完整适配，后面出问题如实告诉用户
+- 用户电脑连 Python 都没有 → 打开 [references/beginner-guide.md](references/beginner-guide.md)，照「装 Python」一节带用户装（装 3.12）
 - 报错看不懂 → 对照 [references/engine-reference.md](references/engine-reference.md) 的「常见报错」解释
 
 ### 第 1 步：导入素材（首次必做）
