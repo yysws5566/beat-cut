@@ -6,13 +6,13 @@
 [![tests](https://github.com/yysws5566/beat-cut/actions/workflows/ci.yml/badge.svg)](https://github.com/yysws5566/beat-cut/actions/workflows/ci.yml)
 
 <p align="center">
-  <img src="docs/banner.png" alt="beat-cut · 丢一首歌，自动剪卡点视频" width="100%">
+  <a href="https://github.com/yysws5566/beat-cut/raw/main/docs/demo.mp4"><img src="docs/banner.png" alt="beat-cut · 丢一首歌，自动剪卡点视频" width="100%"></a>
 </p>
 
 <p align="center">
-  <video src="https://github.com/yysws5566/beat-cut/raw/main/docs/demo.mp4" controls muted playsinline width="100%"></video>
+  <a href="https://github.com/yysws5566/beat-cut/raw/main/docs/demo.mp4"><b>▶ 点击播放演示视频</b></a>
   <br>
-  <sub>画面来自仓库自带的一键自演示，带配音 · <a href="https://github.com/yysws5566/beat-cut/blob/main/docs/demo.mp4">视频打不开就点这里</a></sub>
+  <sub>画面来自仓库自带的一键自演示，带配音</sub>
 </p>
 
 > 丢一首歌和素材，自动踩着**真实鼓点**剪卡点视频：重音配最炸画面、快闪大字、倒放混切全自动，几分钟出片。
