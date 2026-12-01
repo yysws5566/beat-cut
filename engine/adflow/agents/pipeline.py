@@ -953,9 +953,14 @@ class AdPipeline:
                         self._report(progress_callback,
                                      f"分段合成: {len(all_segments)}段, "
                                      f"总时长{drift_total}ms (零漂移)")
-                    except Exception as e:
-                        logger.warning("分段合成失败: %s, 回退全文合成", e)
-                        mp3_path = tts.synthesize(full_text, out_path, emotion=emotion)
+                    except Exception as segment_error:
+                        logger.warning("分段合成失败: %s, 回退全文合成", segment_error)
+                        try:
+                            mp3_path = tts.synthesize(full_text, out_path, emotion=emotion)
+                        except Exception as full_text_error:
+                            # 分段、整段都不行才往外抛。抛分段那次的报错：里面写了第几段、为什么、下一步怎么办；
+                            # 抛整段那次的话只剩一句接口原话，外面再包一层「配音失败:」就看不懂了
+                            raise RuntimeError(str(segment_error)) from full_text_error
                         narration_map[script.script_id] = mp3_path
                         # 回退: 静音检测对齐（音波「静音-语音-静音」），段数不匹配才字数估算
                         try:

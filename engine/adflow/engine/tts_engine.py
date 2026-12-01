@@ -12,15 +12,52 @@ import hashlib
 import os
 import logging
 import asyncio
+import time
 from dataclasses import dataclass
 
 from adflow.config_loader import config
 
 logger = logging.getLogger("adflow.tts")
 
+# 逐段配音：失败重试几次、每次隔多久。Edge 免费配音在国内网络偶发超时，退避一下重试基本都能过
+TTS_SEGMENT_ATTEMPTS = 3
+TTS_RETRY_WAIT_SEC = 1.5
+
+EDGE_FAIL_HINT = ("Edge 免费配音要联网，国内网络偶发超时：换个网络稍后重跑同一条命令"
+                  "（已出好的片会沿用，只补缺的）；或在 engine/config.yaml 把 tts.backend "
+                  "换成 minimax / volcano，配法见 references/tts-setup.md")
+COSYVOICE_FAIL_HINT = ("CosyVoice 是本地重装引擎，skill 流程默认不用它："
+                       "把 engine/config.yaml 里 tts.backend 改回 edge / minimax / volcano")
+
 # ═══════════════════════════════════════
 # 辅助函数
 # ═══════════════════════════════════════
+
+
+def _silent_segments_allowed() -> bool:
+    """要不要允许「有几段没配出来也照常出片」。只有设了 ADFLOW_TTS_ALLOW_SILENT=1 才允许。"""
+    return os.environ.get("ADFLOW_TTS_ALLOW_SILENT", "") == "1"
+
+
+def _synthesize_with_retry(action):
+    """合成一段，失败就退避重试；重试完还失败，把最后一次的报错抛出去。"""
+    last_error = None
+    for attempt in range(1, TTS_SEGMENT_ATTEMPTS + 1):
+        try:
+            return action()
+        except Exception as e:
+            last_error = e
+            if attempt < TTS_SEGMENT_ATTEMPTS:
+                logger.warning("配音第 %d 次失败，%.1f 秒后重试: %s",
+                               attempt, TTS_RETRY_WAIT_SEC, e)
+                time.sleep(TTS_RETRY_WAIT_SEC)
+    raise RuntimeError(f"重试 {TTS_SEGMENT_ATTEMPTS} 次都没成功，最后一次的报错: {last_error}")
+
+
+def _segment_failure(engine_label: str, index: int, total: int,
+                     error: Exception, fail_hint: str) -> RuntimeError:
+    """某一段重试完还是失败时抛的错：说清第几段、为什么、下一步怎么办。"""
+    return RuntimeError(f"{engine_label}：第 {index + 1}/{total} 段没配出来（{error}）。{fail_hint}")
 
 
 def _get_pause_normal_ms() -> int:
@@ -463,6 +500,7 @@ class CosyVoiceEngine:
         seg_paths = []      # 与 segments 等长，失败段为 ""
         seg_durations = []  # 与 segments 等长
         silence_path = ""
+        failed_segments = []  # 没配出来、被静音顶上的段序号（只有允许缺段出片时才会非空）
 
         # ── 预生成静音片段（段间停顿用）──
         if pause_ms > 0 and len(segments) > 1:
@@ -472,8 +510,9 @@ class CosyVoiceEngine:
         for i, seg in enumerate(segments):
             seg_path = os.path.join(tmp_dir, f"seg_{i:03d}.mp3")
             try:
-                self.synthesize(seg, seg_path, emotion=emotion,
-                                speech_rate=(speech_rate if speech_rate > 0 else 1.0))
+                _synthesize_with_retry(
+                    lambda: self.synthesize(seg, seg_path, emotion=emotion,
+                                            speech_rate=(speech_rate if speech_rate > 0 else 1.0)))
                 seg_paths.append(seg_path)
                 from moviepy import AudioFileClip
                 ac = AudioFileClip(seg_path)
@@ -481,7 +520,12 @@ class CosyVoiceEngine:
                 seg_durations.append(dur)
                 ac.close()
             except Exception as e:
-                logger.error(f"分段{i}合成失败: {e}")
+                # 配不出来的段不能悄悄换成静音：那会出一句人声没有的片，还报成功。
+                # 默认让这条片失败（重跑会重试）；设了 ADFLOW_TTS_ALLOW_SILENT=1 才用静音顶上
+                if not _silent_segments_allowed():
+                    raise _segment_failure("CosyVoice 配音", i, len(segments), e, COSYVOICE_FAIL_HINT) from e
+                failed_segments.append(i)
+                logger.error(f"分段{i}合成失败，改用静音占位: {e}")
                 fallback = max(len(seg) * 250, 500)
                 seg_durations.append(fallback)
                 # 生成静音占位，确保 concat 后总时长与 seg_durations 一致（字幕不错位）
@@ -545,6 +589,13 @@ class CosyVoiceEngine:
             shutil.rmtree(tmp_dir, ignore_errors=True)
         except Exception:
             pass
+
+        # 有静音顶上的结果不进缓存：不然下次重跑直接命中，缺的那几段永远补不回来
+        if failed_segments:
+            logger.warning("CosyVoice 有 %d/%d 段没配出来，这几段是静音: 第 %s 段",
+                           len(failed_segments), len(segments),
+                           "、".join(str(i + 1) for i in failed_segments))
+            return output_path, seg_durations, pause_durations
 
         # 写缓存元数据（供下次命中时还原 seg_durations/pause_durations，cache_id 用于内容校验）
         try:
@@ -754,12 +805,15 @@ class EdgeTTSEngine:
         if pause_ms > 0 and len(segments) > 1:
             silence_path = _generate_silence_mp3(pause_ms, tmp_dir, sample_rate=24000)
 
+        failed_segments = []  # 没配出来、被静音顶上的段序号（只有允许缺段出片时才会非空）
+
         # 逐段合成
         for i, seg in enumerate(segments):
             seg_path = os.path.join(tmp_dir, f"seg_{i:03d}.mp3")
             try:
-                self.synthesize(seg, seg_path, emotion=emotion,
-                                speech_rate=(speech_rate if speech_rate > 0 else 1.0))
+                _synthesize_with_retry(
+                    lambda: self.synthesize(seg, seg_path, emotion=emotion,
+                                            speech_rate=(speech_rate if speech_rate > 0 else 1.0)))
                 seg_paths.append(seg_path)
                 from moviepy import AudioFileClip
                 ac = AudioFileClip(seg_path)
@@ -767,7 +821,12 @@ class EdgeTTSEngine:
                 seg_durations.append(dur)
                 ac.close()
             except Exception as e:
-                logger.error(f"EdgeTTS 分段{i}合成失败: {e}")
+                # 配不出来的段不能悄悄换成静音：那会出一句人声没有的片，还报成功。
+                # 默认让这条片失败（重跑会重试）；设了 ADFLOW_TTS_ALLOW_SILENT=1 才用静音顶上
+                if not _silent_segments_allowed():
+                    raise _segment_failure("Edge 免费配音", i, len(segments), e, EDGE_FAIL_HINT) from e
+                failed_segments.append(i)
+                logger.error(f"EdgeTTS 分段{i}合成失败，改用静音占位: {e}")
                 fallback = max(len(seg) * 250, 500)
                 seg_durations.append(fallback)
                 # 生成静音占位，确保 concat 后总时长与 seg_durations 一致（字幕不错位）
@@ -828,6 +887,13 @@ class EdgeTTSEngine:
             shutil.rmtree(tmp_dir, ignore_errors=True)
         except Exception:
             pass
+
+        # 有静音顶上的结果不进缓存：不然下次重跑直接命中，缺的那几段永远补不回来
+        if failed_segments:
+            logger.warning("EdgeTTS 有 %d/%d 段没配出来，这几段是静音: 第 %s 段",
+                           len(failed_segments), len(segments),
+                           "、".join(str(i + 1) for i in failed_segments))
+            return output_path, seg_durations, pause_durations
 
         # 写缓存元数据（供下次命中时还原 seg_durations/pause_durations，cache_id 用于内容校验）
         try:

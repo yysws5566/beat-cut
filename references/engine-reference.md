@@ -108,8 +108,8 @@ skill 版已调好的默认（不用动）：`tts.backend: edge`、`segmentation
 |---|---|
 | `ffmpeg not found` / 渲染段空 | 没装 ffmpeg → `python setup_env.py --ffmpeg` |
 | `No module named xxx` | 依赖没装全 → `python setup_env.py --deps` |
-| edge-tts 超时 / `NoAudioReceived` | 微软接口网络抖动 → 重跑一次；连发多条失败换网络或考虑付费方案 |
-| 配音 401/403 | 付费方案 key 错/过期 → 对照 tts-setup.md 重配 |
+| edge-tts 超时 / `NoAudioReceived` | 卡点流程没有配音，正常不会遇到。只有走了带配音的文案路径才有：脚本已自动重试 3 次，仍失败才停；换网络后重跑，或按 tts-setup.md 换配音方案 |
+| 配音 401/403 / `MiniMax TTS 错误` | 同上，只有带配音的文案路径才有：付费方案 key 错/过期/余额不足（报错里会写是哪种）→ 对照 tts-setup.md 重配；MiniMax 国际站账号要在 .env 里加 `MINIMAX_API_URL` |
 | `素材库是空的` | 没导素材 → import_materials.py |
 | 成片画面重复多 | 素材太少（<3 条）或太短（<2s 降权）→ 补素材 |
 | 合规检查未过 | 文案触禁语（输出会指明词）→ 改词重出 |

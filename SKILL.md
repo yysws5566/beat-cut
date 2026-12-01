@@ -2,7 +2,7 @@
 name: beat-cut-video
 slug: beat-cut-video
 displayName: 丢首歌自动剪卡点视频
-description: 丢一首歌加素材，自动踩着鼓点剪卡点视频：重音配最炸画面、快闪大字、倒放混切全自动，几分钟出片。不用学剪辑软件。歌得节奏强，抒情的切不出卡点感。触发词：卡点视频、快闪视频、踩点混剪、BGM卡点、节奏出片。
+description: 丢一首歌加素材，自动踩着鼓点剪卡点视频：重音配最炸画面、快闪大字、倒放混切全自动，几分钟出片。不用学剪辑软件。歌得节奏强，抒情的切不出卡点感。触发词：卡点视频、快闪视频、踩点混剪、BGM卡点、节奏出片。不做配音口播（这条线只有音乐）；音乐要你自己有授权，不代找。
 display_name: 丢首歌自动剪卡点视频
 display_name_en: Beat-Sync Video Cutter
 description_zh: 丢一首歌和素材，自动踩鼓点剪卡点视频：重音配炸画面、快闪大字、倒放混切全自动。
@@ -15,7 +15,7 @@ examples_en:
 - "Cut a flash video to this song"
 - "Make a 15s product flash"
 - "Beat-sync my travel clips"
-version: 1.3.6
+version: 1.3.9
 author: "ayan"
 ---
 
@@ -46,10 +46,14 @@ python scripts/check_env.py
 ```
 
 - 全 [OK] → 跳到第 1 步
-- 有 [X] → 按输出里的「怎么修」处理：
-  - 缺依赖 / 缺 ffmpeg → `python scripts/setup_env.py --all`（装依赖走清华镜像；ffmpeg 约 60MB，走国内镜像一般十几秒。中途断了、窗口关了都不怕，重跑同一条命令会接着下）
-  - 苹果 / Linux 电脑：自动装 ffmpeg 只支持 Windows，按脚本给的命令用系统自带的包管理器装；这两个系统没做过完整适配，后面出问题如实告诉用户
-- 用户电脑连 Python 都没有 → 打开 [references/beginner-guide.md](references/beginner-guide.md)，照「装 Python」一节带用户装（装 3.12）
+- 缺依赖或缺 ffmpeg → **先问用户，同意了才装**：
+  1. 把体检结尾打的那两行告诉用户，问一句「现在装吗？」（缺什么、大概多大要多久、装在哪，照着念，不用自己编）
+  2. 用户同意 → `python scripts/setup_env.py --all`，装完再跑一次 `python scripts/check_env.py`，全 [OK] 才往下走。中途断了、窗口关了都不怕，重跑同一条命令会接着下
+  3. 用户不同意或想自己装 → 不装，停在这一步，告诉用户随时说「装环境」再来；手动装法在 [references/beginner-guide.md](references/beginner-guide.md)
+- **不问就装是违规**：装东西要联网下载、占磁盘、动 Python 环境，是用户电脑上的事，得用户点头。「一边补环境一边往下做」也不行。
+- 别的问题（Python 版本太低、引擎文件不全）→ 按那一条 [X] 行的「怎么修」处理：
+  - 苹果 / Linux 电脑：自动装 ffmpeg 只支持 Windows，同样先问用户，同意后照脚本给的命令用系统自带的包管理器装；这两个系统没做过完整适配，后面出问题如实告诉用户
+  - 用户电脑连 Python 都没有 → 同样先问用户，同意后打开 [references/beginner-guide.md](references/beginner-guide.md)，照「装 Python」一节带用户装（装 3.12）
 - 报错看不懂 → 对照 [references/engine-reference.md](references/engine-reference.md) 的「常见报错」解释
 
 ### 第 1 步：导入素材（首次必做）
@@ -117,12 +121,32 @@ python scripts/make_beat_video.py --bgm "engine/bgm_library/音乐.mp3" --style 
 - 这条流水线没有配音/口播（那是 adflow-infoflow-video skill 的活），BGM 是唯一声音。
 - 图形界面（`engine/main.py`）不覆盖卡点流程，本 skill 全部走脚本。
 
+## 参数边界
+
+| 参数 | 范围 | 越界会怎样 |
+|---|---|---|
+| `--duration` | 0 = 整首；最多 60 秒 | 超过自动截到 60 秒；负数直接报错 |
+| `--words` | 最多 24 个，每词 1~4 字最好 | 超过 24 个直接报错 |
+| `--count` | 至少 1 | 小于 1 直接报错 |
+| `--bgm-volume` | 0~1，0 = 用默认（0.9） | 越界直接报错 |
+| `--reverse` | 0~1，负数 = 用默认（0.15） | 大于 1 直接报错 |
+
+## 常见问题
+
+- **提示「测不出节拍」**：这首音乐节奏不清晰（抒情、纯钢琴常见），换一首鼓点清楚的，不是故障
+- **每条素材都报「加载失败」**：以前这是没装 ffmpeg 的表现（现在会一开始就明说）；真遇到就先跑 `python scripts/check_env.py`
+- **素材少于 5 条**：快闪 15 秒要切 25~30 个镜头，画面会重复，多备素材
+- **快闪词会不会被自动查广告法**：不会。卡点流程没有文案检查这一环，发之前把快闪词按 [references/compliance.md](references/compliance.md) 自己过一遍
+- **想要可复现的同一条**：固定 `--seed`、同一批素材、同一个 BGM，出片结果一致
+
+## 更新记录
+
+从旧版升级先看 [CHANGELOG.md](CHANGELOG.md) 的「不兼容变更」。
+
 ## 免责声明
 
-- 本 skill 按「现状」提供（MIT 许可），作者不对使用结果作任何保证。
-- 使用者自负合规责任：请遵守你所在平台的服务条款与当地法规；生成的任何内容发布前请自查（广告法、违禁词、版权）。
-- 本包不代任何第三方品牌、不含第三方私有数据；文中出现的第三方产品名仅为功能互操作说明或示例，与相应方无关联、无赞助。
-- 你导入的素材、字体、音乐、配音的版权由你自负，商用前确认授权；成片发布前过一遍目标平台的审核规则。
+- 你导入的素材、字体、音乐的版权由你自负，商用前确认授权；成片发布前过一遍目标平台的审核规则。
+
 ## 免责与许可
 
 本 skill 按「现状」提供（MIT 许可）；作者不对使用效果作任何担保，亦不承担因使用或无法使用造成的任何损失与责任，禁止用于违法违规用途。完整免责声明与 MIT 许可证全文见 [免责声明.md](免责声明.md)。

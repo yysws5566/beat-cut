@@ -45,7 +45,8 @@ import sys
 import time
 import traceback
 
-sys.stdout.reconfigure(errors="replace")
+# 输出统一 UTF-8：Windows 下输出走管道时默认是 GBK，agent 读到的中文提示是乱码；编不了的字用替换符顶替，不崩
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 SKILL_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENGINE = os.path.join(SKILL_ROOT, "engine")
@@ -82,6 +83,20 @@ def main():
                     help="已出的成品也全部重出（默认跳过参数一致的已出条目）")
     args = ap.parse_args()
 
+    # 参数越界当场拦下，别带着错参数跑几分钟才出一条不能用的片
+    if args.duration < 0:
+        print("[X] --duration 不能是负数（0 = 用整首）")
+        sys.exit(1)
+    if not 0 <= args.bgm_volume <= 1:
+        print("[X] --bgm-volume 要在 0~1 之间（0 = 用 config 默认），现在是 %g" % args.bgm_volume)
+        sys.exit(1)
+    if args.reverse > 1:
+        print("[X] --reverse 要在 0~1 之间（负数 = 用 config 默认），现在是 %g" % args.reverse)
+        sys.exit(1)
+    if args.count < 1:
+        print("[X] --count 至少是 1，现在是 %d" % args.count)
+        sys.exit(1)
+
     if not args.bgm or not os.path.isfile(args.bgm):
         print("[X] 没给 BGM 或文件不存在: %r — 卡点出片必须有 BGM" % args.bgm)
         sys.exit(1)
@@ -93,11 +108,19 @@ def main():
         from adflow.engine.shot_picker import WINDOW_SEC, build_motion_index, pick_window
         from adflow.engine import beat_effects as fx
         from adflow.engine.editor import VideoEditor
-        from adflow.utils.ffmpeg_finder import get_ffmpeg_cmd
+        from adflow.utils.ffmpeg_finder import (get_ffmpeg_cmd, is_ffmpeg_available,
+                                                is_ffprobe_available)
         from adflow.utils.font_resolver import resolve_subtitle_font
     except Exception as e:
         print("[X] 引擎依赖没装好（%s）" % e)
         print("先跑: python setup_env.py --all ，再 python check_env.py 复查")
+        sys.exit(1)
+
+    # 先确认 ffmpeg 真的在。不在的话后面会对每条素材各报一次「加载失败」，
+    # 真正的原因（没装 ffmpeg）反而被埋掉
+    if not (is_ffmpeg_available() and is_ffprobe_available()):
+        print("[X] 没找到 ffmpeg / ffprobe（剪辑必需）")
+        print("先跑: python setup_env.py --ffmpeg ，再 python check_env.py 复查")
         sys.exit(1)
 
     words = parse_words(args.words)
@@ -129,9 +152,14 @@ def main():
             len(words), plan.shot_count // max(len(words), 1)))
 
     # ── 2. 素材库 ──
-    records = [r for r in MaterialRepo().get_all(limit=500)
-               if r.file_path and os.path.exists(r.file_path)
-               and r.duration_ms >= 1500]
+    try:
+        records = [r for r in MaterialRepo().get_all(limit=500)
+                   if r.file_path and os.path.exists(r.file_path)
+                   and r.duration_ms >= 1500]
+    except Exception as e:
+        print("[X] 素材库打不开（%s）" % e)
+        print("先跑: python check_env.py 看环境哪里不对；还没导入素材就先跑 import_materials.py")
+        sys.exit(1)
     if not records:
         print("[X] 素材库是空的（或都短于 1.5 秒），没法剪片")
         print("先跑: python import_materials.py --dir \"你的视频素材文件夹\"")
