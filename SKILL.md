@@ -15,7 +15,7 @@ examples_en:
 - "Cut a flash video to this song"
 - "Make a 15s product flash"
 - "Beat-sync my travel clips"
-version: 1.3.9
+version: 1.3.10
 author: "ayan"
 ---
 
